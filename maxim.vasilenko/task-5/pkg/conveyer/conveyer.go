@@ -30,8 +30,10 @@ func New(size int) *Conveyer {
 
 	return &Conveyer{
 		size:     size,
+		mutex:    sync.RWMutex{},
 		channels: make(map[string]chan string),
 		workers:  make([]workerFunc, 0),
+		closed:   false,
 	}
 }
 
