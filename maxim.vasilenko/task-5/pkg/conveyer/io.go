@@ -2,21 +2,33 @@ package conveyer
 
 func (conv *Conveyer) Send(input string, data string) error {
 	conv.mutex.RLock()
+
 	channel, exists := conv.channels[input]
 	isClosed := conv.closed
-	conv.mutex.RUnlock()
 
 	if !exists {
+		conv.mutex.RUnlock()
+
 		return ErrChanNotFound
 	}
 
 	if isClosed {
+		conv.mutex.RUnlock()
+
 		return ErrChanClosed
 	}
 
-	channel <- data
+	conv.sendWg.Add(1)
+	conv.mutex.RUnlock()
 
-	return nil
+	defer conv.sendWg.Done()
+
+	select {
+	case <-conv.done:
+		return ErrChanClosed
+	case channel <- data:
+		return nil
+	}
 }
 
 func (conv *Conveyer) Recv(output string) (string, error) {

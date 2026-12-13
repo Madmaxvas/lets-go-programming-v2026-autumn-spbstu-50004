@@ -20,6 +20,8 @@ type Conveyer struct {
 	mutex    sync.RWMutex
 	channels map[string]chan string
 	workers  []workerFunc
+	done     chan struct{}
+	sendWg   sync.WaitGroup
 	closed   bool
 }
 
@@ -33,6 +35,8 @@ func New(size int) *Conveyer {
 		mutex:    sync.RWMutex{},
 		channels: make(map[string]chan string),
 		workers:  make([]workerFunc, 0),
+		done:     make(chan struct{}),
+		sendWg:   sync.WaitGroup{},
 		closed:   false,
 	}
 }
@@ -50,13 +54,22 @@ func (conv *Conveyer) getOrCreateChannel(name string) chan string {
 
 func (conv *Conveyer) closeAllChannels() {
 	conv.mutex.Lock()
-	defer conv.mutex.Unlock()
 
 	if conv.closed {
+		conv.mutex.Unlock()
+
 		return
 	}
 
 	conv.closed = true
+
+	close(conv.done)
+	conv.mutex.Unlock()
+
+	conv.sendWg.Wait()
+
+	conv.mutex.Lock()
+	defer conv.mutex.Unlock()
 
 	for _, channel := range conv.channels {
 		close(channel)
