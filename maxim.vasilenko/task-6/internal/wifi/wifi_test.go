@@ -2,97 +2,132 @@ package wifi_test
 
 import (
 	"errors"
-	"fmt"
 	"net"
 	"testing"
 
 	"github.com/mdlayher/wifi"
 	"github.com/stretchr/testify/require"
 
-	myWifi "github.com/Madmaxvas/task-6/internal/wifi"
+	mywifi "github.com/Madmaxvas/task-6/internal/wifi"
 )
 
-var errExpected = errors.New("expected error")
+var errInterfacesFailure = errors.New("interfaces failure")
 
-type rowTestSysInfo struct {
-	addrs       []string
-	errExpected error
+func parseTestMAC(t *testing.T, macStr string) net.HardwareAddr {
+	t.Helper()
+
+	addr, err := net.ParseMAC(macStr)
+	require.NoError(t, err)
+
+	return addr
 }
 
 func TestGetAddresses(t *testing.T) {
 	t.Parallel()
 
-	testTable := []rowTestSysInfo{
+	cases := []struct {
+		name    string
+		ifaces  []*wifi.Interface
+		want    []net.HardwareAddr
+		wantErr error
+	}{
 		{
-			addrs:       []string{"00:11:22:33:44:55", "aa:bb:cc:dd:ee:ff"},
-			errExpected: nil,
+			name: "success",
+			ifaces: []*wifi.Interface{
+				{Name: "wlan0", HardwareAddr: parseTestMAC(t, "00:11:22:33:44:55")},
+				{Name: "wlan1", HardwareAddr: parseTestMAC(t, "aa:bb:cc:dd:ee:ff")},
+			},
+			want:    []net.HardwareAddr{parseTestMAC(t, "00:11:22:33:44:55"), parseTestMAC(t, "aa:bb:cc:dd:ee:ff")},
+			wantErr: nil,
 		},
 		{
-			addrs:       nil,
-			errExpected: errExpected,
+			name:    "empty",
+			ifaces:  nil,
+			want:    []net.HardwareAddr{},
+			wantErr: nil,
+		},
+		{
+			name:    "interfaces error",
+			ifaces:  nil,
+			want:    nil,
+			wantErr: errInterfacesFailure,
 		},
 	}
 
-	for idx, row := range testTable {
-		mockWifi := NewWiFi(t)
-		wifiService := myWifi.New(mockWifi)
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
 
-		mockWifi.On("Interfaces").Return(mockIfaces(row.addrs), row.errExpected)
+			mockWiFi := NewMockWiFiHandle(t)
+			mockWiFi.On("Interfaces").Return(testCase.ifaces, testCase.wantErr)
 
-		actualAddrs, err := wifiService.GetAddresses()
+			service := mywifi.New(mockWiFi)
+			addrs, err := service.GetAddresses()
 
-		if row.errExpected != nil {
-			require.ErrorIs(t, err, row.errExpected, "row: %d", idx)
-			require.Nil(t, actualAddrs, "row: %d", idx)
+			if testCase.wantErr != nil {
+				require.ErrorIs(t, err, testCase.wantErr)
+				require.Nil(t, addrs)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, testCase.want, addrs)
+			}
 
-			continue
-		}
-
-		require.NoError(t, err, "row: %d", idx)
-		require.Equal(t, parseMACs(row.addrs), actualAddrs, "row: %d", idx)
+			mockWiFi.AssertExpectations(t)
+		})
 	}
 }
 
-func mockIfaces(addrs []string) []*wifi.Interface {
-	interfaces := make([]*wifi.Interface, 0, len(addrs))
+func TestGetNames(t *testing.T) {
+	t.Parallel()
 
-	for idx, addrStr := range addrs {
-		hwAddr := parseMAC(addrStr)
-		if hwAddr == nil {
-			continue
-		}
-
-		iface := &wifi.Interface{
-			Index:        idx + 1,
-			Name:         fmt.Sprintf("eth%d", idx+1),
-			HardwareAddr: hwAddr,
-			PHY:          1,
-			Device:       1,
-			Type:         wifi.InterfaceTypeAPVLAN,
-			Frequency:    0,
-		}
-
-		interfaces = append(interfaces, iface)
+	cases := []struct {
+		name    string
+		ifaces  []*wifi.Interface
+		want    []string
+		wantErr error
+	}{
+		{
+			name: "success",
+			ifaces: []*wifi.Interface{
+				{Name: "wlan0"},
+				{Name: "wlan1"},
+			},
+			want:    []string{"wlan0", "wlan1"},
+			wantErr: nil,
+		},
+		{
+			name:    "empty",
+			ifaces:  nil,
+			want:    []string{},
+			wantErr: nil,
+		},
+		{
+			name:    "interfaces error",
+			ifaces:  nil,
+			want:    nil,
+			wantErr: errInterfacesFailure,
+		},
 	}
 
-	return interfaces
-}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
 
-func parseMACs(macStrs []string) []net.HardwareAddr {
-	addrs := make([]net.HardwareAddr, 0, len(macStrs))
+			mockWiFi := NewMockWiFiHandle(t)
+			mockWiFi.On("Interfaces").Return(testCase.ifaces, testCase.wantErr)
 
-	for _, addr := range macStrs {
-		addrs = append(addrs, parseMAC(addr))
+			service := mywifi.New(mockWiFi)
+			names, err := service.GetNames()
+
+			if testCase.wantErr != nil {
+				require.ErrorIs(t, err, testCase.wantErr)
+				require.Nil(t, names)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, testCase.want, names)
+			}
+
+			mockWiFi.AssertExpectations(t)
+		})
 	}
-
-	return addrs
-}
-
-func parseMAC(macStr string) net.HardwareAddr {
-	hwAddr, err := net.ParseMAC(macStr)
-	if err != nil {
-		return nil
-	}
-
-	return hwAddr
 }
