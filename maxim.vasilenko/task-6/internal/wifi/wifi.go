@@ -7,16 +7,16 @@ import (
 	"github.com/mdlayher/wifi"
 )
 
-type WiFi interface {
+type WiFiHandle interface {
 	Interfaces() ([]*wifi.Interface, error)
 }
 
 type WiFiService struct {
-	WiFi WiFi
+	WiFi WiFiHandle
 }
 
-func New(wifiInterface WiFi) WiFiService {
-	return WiFiService{WiFi: wifiInterface}
+func New(wifiHandle WiFiHandle) WiFiService {
+	return WiFiService{WiFi: wifiHandle}
 }
 
 func (service WiFiService) GetAddresses() ([]net.HardwareAddr, error) {
@@ -32,4 +32,19 @@ func (service WiFiService) GetAddresses() ([]net.HardwareAddr, error) {
 	}
 
 	return addrs, nil
+}
+
+func (service WiFiService) GetNames() ([]string, error) {
+	interfaces, err := service.WiFi.Interfaces()
+	if err != nil {
+		return nil, fmt.Errorf("getting interfaces: %w", err)
+	}
+
+	names := make([]string, 0, len(interfaces))
+
+	for _, iface := range interfaces {
+		names = append(names, iface.Name)
+	}
+
+	return names, nil
 }

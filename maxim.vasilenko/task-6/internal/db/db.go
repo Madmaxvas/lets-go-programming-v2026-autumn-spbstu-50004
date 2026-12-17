@@ -25,9 +25,7 @@ func (service DBService) GetNames() ([]string, error) {
 		return nil, fmt.Errorf("db query: %w", err)
 	}
 
-	defer func() {
-		_ = rows.Close()
-	}()
+	defer func() { _ = rows.Close() }()
 
 	var names []string
 
@@ -55,24 +53,22 @@ func (service DBService) GetUniqueNames() ([]string, error) {
 		return nil, fmt.Errorf("db query: %w", err)
 	}
 
-	defer func() {
-		_ = rows.Close()
-	}()
+	defer func() { _ = rows.Close() }()
 
-	var names []string
+	var values []string
 
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+		var value string
+		if err := rows.Scan(&value); err != nil {
 			return nil, fmt.Errorf("rows scanning: %w", err)
 		}
 
-		names = append(names, name)
+		values = append(values, value)
 	}
 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("rows error: %w", err)
 	}
 
-	return names, nil
+	return values, nil
 }
