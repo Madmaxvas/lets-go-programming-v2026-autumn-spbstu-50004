@@ -59,7 +59,7 @@ func TestGetAddresses(t *testing.T) {
 			t.Parallel()
 
 			mockWiFi := NewMockWiFiHandle(t)
-			mockWiFi.On("Interfaces").Return(testCase.ifaces, testCase.wantErr)
+			mockWiFi.On("Interfaces").Return(testCase.ifaces, testCase.wantErr).Once()
 
 			service := mywifi.New(mockWiFi)
 			addrs, err := service.GetAddresses()
@@ -114,7 +114,7 @@ func TestGetNames(t *testing.T) {
 			t.Parallel()
 
 			mockWiFi := NewMockWiFiHandle(t)
-			mockWiFi.On("Interfaces").Return(testCase.ifaces, testCase.wantErr)
+			mockWiFi.On("Interfaces").Return(testCase.ifaces, testCase.wantErr).Once()
 
 			service := mywifi.New(mockWiFi)
 			names, err := service.GetNames()
